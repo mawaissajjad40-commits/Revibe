@@ -1,0 +1,92 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function member(id) {
+      return get(/databases/$(database)/documents/members/$(id)).data;
+    }
+    function role(name) {
+      return signedIn() && member(uid()).role == name &&
+        member(uid()).email == request.auth.token.email;
+    }
+    function between(value, low, high) {
+      return value is string && value.size() >= low && value.size() <= high;
+    }
+    function validTime(value) { return value is int && value > 0; }
+
+    match /members/{id} {
+      allow read: if signedIn() && (uid() == id || role('admin'));
+      function validMember() {
+        return between(request.resource.data.name, 2, 60) &&
+          between(request.resource.data.email, 3, 254);
+      }
+      allow create: if signedIn() && validMember() && (
+        (uid() == id && request.resource.data.keys().hasOnly(['name', 'email', 'role']) &&
+          request.resource.data.email == request.auth.token.email &&
+          request.resource.data.role in ['citizen', 'business']) ||
+        (role('admin') && uid() != id &&
+          request.resource.data.keys().hasOnly(['name', 'email', 'role', 'createdBy', 'createdAt']) &&
+          request.resource.data.role in ['collector', 'plant'] &&
+          request.resource.data.createdBy == uid() &&
+          request.resource.data.createdAt == request.time)
+      );
+    }
+
+    match /reports/{id} {
+      function incoming() { return request.resource.data; }
+      function previous() { return resource.data; }
+      function only(keys) {
+        return incoming().diff(previous()).affectedKeys().hasOnly(keys);
+      }
+      function validReport() {
+        let d = incoming();
+        return d.keys().hasOnly(['ticket', 'owner', 'title', 'type', 'notes', 'area', 'lat',
+          'lng', 'photo', 'paid', 'paymentRef', 'created', 'stage', 'verified'])
+          && d.owner == uid() && d.stage == 'submitted' && d.verified == false
+          && between(d.ticket, 9, 9) && between(d.title, 4, 70)
+          && between(d.notes, 5, 360) && between(d.area, 3, 90)
+          && d.type in ['Mixed waste', 'Plastic', 'Paper', 'Glass', 'Metal', 'Organic', 'E-waste']
+          && d.lat is number && d.lat >= -90 && d.lat <= 90
+          && d.lng is number && d.lng >= -180 && d.lng <= 180
+          && between(d.photo, 1, 400000) && validTime(d.created)
+          && ((role('business') && d.paid == true && between(d.paymentRef, 4, 50)) ||
+              (role('citizen') && d.paid == false && d.paymentRef == ''));
+      }
+      function paymentVerified() {
+        return role('admin') && previous().stage == 'submitted'
+          && previous().paid == true && previous().verified == false
+          && incoming().verified == true && incoming().verifiedBy == uid()
+          && validTime(incoming().verifiedAt) && only(['verified', 'verifiedBy', 'verifiedAt']);
+      }
+      function assigned() {
+        return role('admin') && previous().stage == 'submitted'
+          && (previous().paid == false || previous().verified == true)
+          && incoming().stage == 'assigned' && incoming().collector is string
+          && member(incoming().collector).role == 'collector'
+          && member(incoming().collector).name == incoming().collectorName
+          && incoming().assignedBy == uid() && validTime(incoming().assignedAt)
+          && only(['stage', 'collector', 'collectorName', 'assignedBy', 'assignedAt']);
+      }
+      function collected() {
+        return role('collector') && previous().collector == uid() && previous().stage == 'assigned'
+          && incoming().stage == 'collected' && validTime(incoming().collectedAt)
+          && only(['stage', 'collectedAt']);
+      }
+      function processed() {
+        return role('plant') && previous().stage == 'collected' && incoming().stage == 'recycled'
+          && incoming().material in ['Plastic', 'Paper', 'Glass', 'Metal', 'Organic', 'E-waste', 'Residual waste']
+          && incoming().kg is number && incoming().kg > 0 && incoming().kg <= 100000
+          && between(incoming().destination, 1, 100) && incoming().processedBy == uid()
+          && validTime(incoming().processedAt)
+          && only(['stage', 'material', 'kg', 'destination', 'processedBy', 'processedAt']);
+      }
+      allow read: if signedIn() && (role('admin') ||
+        ((role('citizen') || role('business')) && resource.data.owner == uid()) ||
+        (role('collector') && resource.data.collector == uid()) ||
+        (role('plant') && resource.data.stage in ['collected', 'recycled']));
+      allow create: if signedIn() && validReport();
+      allow update: if signedIn() && (paymentVerified() || assigned() || collected() || processed());
+    }
+  }
+}

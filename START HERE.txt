@@ -1,0 +1,49 @@
+ReVibe Smart Waste
+Final project and demo guide
+
+OPEN THE WEBSITE
+https://revibe-smart-waste.web.app/
+Open the public link in a browser on any phone or computer with internet.
+
+INSIDE THIS ZIP
+- ReVibe.apk is the Android app. Install it on an Android phone.
+- ReVibe Project Report.pdf explains the project. Pages 11 and 12 show the live sync test.
+- Flutter Android has the Android source, Firebase settings and Firestore rules.
+- Flutter Web has the website source, VS Code run profile and Firebase Hosting settings.
+- Flutter Web/build/web has the built website.
+- Screenshots has 20 screenshots from the app demo and Firebase sync test.
+
+RUN THE WEBSITE IN VS CODE
+1. Extract this ZIP. Open the Flutter Web folder in VS Code.
+2. Install Flutter and the VS Code Flutter extension if needed. This project was checked with Flutter 3.50.1 and Dart 3.14.0.
+3. Open a terminal in Flutter Web and run flutter pub get.
+4. In Run and Debug, select ReVibe Web (Live Firebase). Press Ctrl+F5.
+5. Chrome opens the website. The VS Code profile uses http://localhost:8766/.
+
+You can also run this command from Flutter Web:
+  flutter run -d chrome --release --target lib/web_main.dart --dart-define-from-file=firebase.web.json
+
+RUN THE ANDROID APP IN VS CODE
+1. Open Flutter Android in VS Code and run flutter pub get.
+2. Connect an Android phone with USB debugging enabled or start an Android emulator.
+3. Pick your device in VS Code. Select ReVibe Android (Live Firebase) and press F5.
+4. Open the app and check that it says FIREBASE CLOUD.
+
+To build another APK from Flutter Android:
+  flutter build apk --release --dart-define-from-file=firebase.cloud.json
+
+DEPLOY THE WEBSITE AGAIN
+1. Open a terminal in Flutter Web and sign in to the Firebase CLI.
+2. Use a Google account with Hosting access to the revibe-smart-waste project.
+3. Build the website and deploy it:
+  flutter pub get
+  flutter build web --release --target lib/web_main.dart --dart-define-from-file=firebase.web.json --no-web-resources-cdn
+  firebase deploy --only hosting --project=revibe-smart-waste
+The firebase.json and .firebaserc files already contain the Hosting settings.
+
+SHOW THE BACKEND
+https://console.firebase.google.com/project/revibe-smart-waste/overview
+In Firestore Database, open members for user profiles and reports for waste reports.
+The website and Android app share this live Firebase project.
+Citizen and Commercial users can create accounts. The Admin creates Driver and Plant Manager accounts from the Admin workspace.
+Use the demo credentials shared separately.

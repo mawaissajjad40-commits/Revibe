@@ -1,0 +1,18 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "ReVibe Web (Live Firebase)",
+      "request": "launch",
+      "type": "dart",
+      "program": "lib/web_main.dart",
+      "deviceId": "chrome",
+      "flutterMode": "release",
+      "toolArgs": [
+        "--web-port=8766",
+        "--no-web-resources-cdn",
+        "--dart-define-from-file=firebase.web.json"
+      ]
+    }
+  ]
+}
